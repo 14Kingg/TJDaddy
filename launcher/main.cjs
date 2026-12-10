@@ -22,6 +22,7 @@ let config = { workBuddyExe: '' };
 let busy = false;
 let taskCache = [];
 let taskCacheAt = null;
+let pointCache = [];
 let schedulerTimer = null;
 
 const configPath = () => path.join(app.getPath('userData'), 'config.json');
@@ -235,10 +236,11 @@ function taskScanScript() {
       const reward = (text.match(/[+＋]\\s*\\\\d+\\s*(?:积分|点)/) || [])[0] || '';
       rows.push({ title: (lines.find(x => x.length >= 3 && x.length < 80 && !/待领取|已领取|进行中|已完成/.test(x)) || text.slice(0,55)), description: text, status, action, buttonLabel: label, reward });
     }
+    const pointsRecords = [...document.querySelectorAll('tr,[role="row"]')].filter(visible).map(x => norm(x.innerText || x.textContent)).filter(x => x.length > 8 && x.length < 500 && /积分|赠送/.test(x)).slice(0,40);
     const body = norm(document.body?.innerText || '');
     const signed = /已签到|今日已签到/.test(body);
     const loginRequired = /登录后查看|请先登录|登录\\/注册|Sign in|Log in/i.test(body) && !/积分任务/.test(body);
-    return { url: location.href, title: document.title, body: body.slice(0,16000), signed, loginRequired, tasks: rows };
+    return { url: location.href, title: document.title, body: body.slice(0,16000), signed, loginRequired, tasks: rows, pointsRecords };
   })()\`;
 }
 async function scanTasks({ show = false } = {}) {
@@ -250,6 +252,7 @@ async function scanTasks({ show = false } = {}) {
     return { ok: false, loginRequired: true, message: '请先登录 TJ Codely，再重新扫描任务。', tasks: [] };
   }
   taskCache = (result.tasks || []).map((task, index) => ({ id: 'task-' + index, ...task }));
+  pointCache = result.pointsRecords || [];
   taskCacheAt = new Date().toISOString();
   log('扫描到 ' + taskCache.length + ' 个可识别的任务操作入口。');
   return { ok: true, signed: result.signed, tasks: taskCache, scannedAt: taskCacheAt, message: '任务列表已刷新。' };
@@ -303,12 +306,23 @@ async function claimReadyRewards() {
     return { ok: false, message: error.message || String(error) };
   } finally { busy = false; }
 }
+async function continuePendingTasks() {
+  const win = await ensureTaskPage();
+  const count = await win.webContents.executeJavaScript(`(() => {
+    const visible = el => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
+    const b = [...document.querySelectorAll('button,[role="button"]')].find(x => visible(x) && (x.innerText || x.textContent || '').trim() === '继续处理' && !x.disabled && x.getAttribute('aria-disabled') !== 'true');
+    if (!b) return 0; b.click(); return 1;
+  })()`, true);
+  if (count) await new Promise(resolve => setTimeout(resolve, 1600));
+  return count;
+}
 async function runTaskCycle() {
   if (busy) return { ok: false, message: '任务周期正在执行。' };
   const checkin = await performCheckin();
+  const continued = await continuePendingTasks().catch(() => 0);
   const claims = await claimReadyRewards();
   const scan = await scanTasks();
-  return { ok: checkin.ok || claims.ok, checkin, claims, tasks: scan.tasks, message: '任务巡检完成：' + checkin.message + '；' + claims.message };
+  return { ok: checkin.ok || claims.ok || continued > 0, checkin, continued, claims, tasks: scan.tasks, message: '任务巡检完成：' + checkin.message + '；继续处理 ' + continued + ' 项；' + claims.message };
 }
 function startScheduler() {
   if (schedulerTimer) clearInterval(schedulerTimer);
@@ -334,9 +348,10 @@ function startLocalApi() {
     const send = (data, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(data)); };
     try {
       if (req.method === 'GET' && req.url === '/api/status') {
-        send({ app:'TJDaddy', connected:injectedTargets.size>0, busy, taskCount:taskCache.length, scannedAt:taskCacheAt, autoRunEnabled:!!config.autoRunEnabled, autoRunTime:config.autoRunTime || '09:00' }); return;
+        send({ app:'TJDaddy', connected:injectedTargets.size>0, busy, taskCount:taskCache.length, pointsCount:pointCache.length, scannedAt:taskCacheAt, autoRunEnabled:!!config.autoRunEnabled, autoRunTime:config.autoRunTime || '09:00' }); return;
       }
       if (req.method === 'GET' && req.url === '/api/tasks') { send({ tasks:taskCache, scannedAt:taskCacheAt }); return; }
+      if (req.method === 'GET' && req.url === '/api/points') { send({ records:pointCache, scannedAt:taskCacheAt }); return; }
       if (req.method === 'GET' && req.url === '/api/history') { send({ items:accounts().slice(0,30) }); return; }
       if (req.method === 'POST' && req.url === '/api/tasks/refresh') { send(await scanTasks({ show:true })); return; }
       if (req.method === 'POST' && req.url === '/api/checkin') { send(await performCheckin()); return; }
