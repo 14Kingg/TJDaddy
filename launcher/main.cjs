@@ -121,7 +121,10 @@ function widgetSource() {
 async function injectTarget(target) {
   if (!target.webSocketDebuggerUrl) return;
   const identity = String((target.title || '') + ' ' + (target.url || ''));
-  if (!/workbuddy/i.test(identity)) return;
+  const title = String(target.title || '');
+  const url = String(target.url || '');
+  const isWorkBuddyTarget = /^WorkBuddy(?:\\s|$)/i.test(title) || /https?:\\/\\/(?:[^/]+\\.)?workbuddy\\.(?:cn|ai)(?:\\/|$)/i.test(url) || /\\/WorkBuddy(?:\\sAI)?\\.app(?:\\/|$)/i.test(url);
+  if (!isWorkBuddyTarget) return;
   const lastAttempt = injectedTargets.get(target.id) || 0;
   if (Date.now() - lastAttempt < 8000) return;
   let socketUrl;
@@ -289,6 +292,8 @@ async function claimReadyRewards() {
   busy = true;
   try {
     const win = await ensureTaskPage({ show: true });
+    const pageState = await win.webContents.executeJavaScript(taskScanScript(), true);
+    if (pageState.loginRequired) { win.show(); return { ok:false, loginRequired:true, message:'请先登录 TJ Codely，再领取奖励。' }; }
     const result = await win.webContents.executeJavaScript(\`(() => {
       const visible = el => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
       const buttons = [...document.querySelectorAll('button,[role="button"]')].filter(visible);
@@ -308,6 +313,8 @@ async function claimReadyRewards() {
 }
 async function continuePendingTasks() {
   const win = await ensureTaskPage();
+  const pageState = await win.webContents.executeJavaScript(taskScanScript(), true);
+  if (pageState.loginRequired) return 0;
   const count = await win.webContents.executeJavaScript(`(() => {
     const visible = el => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
     const b = [...document.querySelectorAll('button,[role="button"]')].find(x => visible(x) && (x.innerText || x.textContent || '').trim() === '继续处理' && !x.disabled && x.getAttribute('aria-disabled') !== 'true');
@@ -319,6 +326,7 @@ async function continuePendingTasks() {
 async function runTaskCycle() {
   if (busy) return { ok: false, message: '任务周期正在执行。' };
   const checkin = await performCheckin();
+  if (checkin.loginRequired) return { ok:false, checkin, message:checkin.message };
   const continued = await continuePendingTasks().catch(() => 0);
   const claims = await claimReadyRewards();
   const scan = await scanTasks();
