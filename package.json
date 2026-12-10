@@ -1,7 +1,7 @@
 {
   "name": "tjdaddy",
   "version": "0.3.0",
-  "description": "TJ Codely points task automation assistant with WorkBuddy CDP injection",
+  "description": "Standalone TJ Codely points task automation assistant",
   "main": "launcher/main.cjs",
   "license": "MIT",
   "scripts": {
