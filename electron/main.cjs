@@ -8,6 +8,7 @@ const { chromium } = require('playwright');
 const TASKS_URL = 'https://codely.tuanjie.cn/dashboard/points-tasks';
 let win;
 let schedule = null;
+let scheduleConfig = { enabled: false, time: '09:00' };
 let busy = false;
 const contexts = new Map();
 
@@ -19,6 +20,22 @@ function dataDir(...parts) {
   return target;
 }
 function accountsFile() { return path.join(app.getPath('userData'), 'accounts.json'); }
+function settingsFile() { return path.join(app.getPath('userData'), 'settings.json'); }
+function readSettings() {
+  try { return { ...scheduleConfig, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) }; } catch { return { ...scheduleConfig }; }
+}
+function writeSettings() { fs.writeFileSync(settingsFile(), JSON.stringify(scheduleConfig, null, 2), { mode: 0o600 }); }
+function configureSchedule(enabled, expression, time) {
+  if (schedule) { schedule.stop(); schedule = null; }
+  scheduleConfig = { enabled: Boolean(enabled), time: time || '09:00' };
+  if (scheduleConfig.enabled) {
+    if (!cron.validate(expression)) throw new Error('定时表达式无效');
+    schedule = cron.schedule(expression, () => void runAll(), { timezone: 'Asia/Shanghai' });
+  }
+  writeSettings();
+  send('schedule-config', scheduleConfig);
+  return scheduleConfig;
+}
 function readAccounts() {
   try { return JSON.parse(fs.readFileSync(accountsFile(), 'utf8')); } catch { return []; }
 }
@@ -163,16 +180,14 @@ app.whenReady().then(() => {
     await inspectAndCheckin(account); return true;
   });
   ipcMain.handle('checkin:all', async () => { void runAll(); return true; });
-  ipcMain.handle('schedule:set', (_e, enabled, expression) => {
-    if (schedule) { schedule.stop(); schedule = null; }
-    if (enabled) {
-      if (!cron.validate(expression)) throw new Error('定时表达式无效');
-      schedule = cron.schedule(expression, () => void runAll(), { timezone: 'Asia/Shanghai' });
-    }
-    return Boolean(schedule);
-  });
+  ipcMain.handle('schedule:set', (_e, enabled, expression, time) => configureSchedule(enabled, expression, time));
+  ipcMain.handle('app:get-schedule', () => scheduleConfig);
   ipcMain.handle('app:open-url', (_e, url) => shell.openExternal(url));
-  ipcMain.handle('app:get-schedule', () => Boolean(schedule));
+  scheduleConfig = readSettings();
+  if (scheduleConfig.enabled) {
+    const [hour, minute] = scheduleConfig.time.split(':').map(Number);
+    configureSchedule(true, `${minute} ${hour} * * *`, scheduleConfig.time);
+  }
   app.on('before-quit', async () => {
     for (const context of contexts.values()) await context.close().catch(() => {});
   });
