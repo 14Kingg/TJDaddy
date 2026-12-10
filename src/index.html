@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TJDaddy</title><link rel="stylesheet" href="./styles.css"></head>
+<body><div class="app">
+  <aside class="sidebar"><div class="brand"><div class="logo">TJ</div><div><b>TJDaddy</b><small>CHECK-IN ASSISTANT</small></div></div>
+    <nav><button class="nav active">▦　总览</button><button class="nav" id="nav-accounts">♙　账号管理</button><button class="nav" id="nav-history">◷　签到记录</button></nav>
+    <div class="side-bottom"><span class="dot"></span> 本地运行 · 数据不上传</div>
+  </aside>
+  <main class="main">
+    <header><div><div class="eyebrow">TJ CODELY COMPANION</div><h1>签到控制台</h1><p>统一管理账号，自动完成每日签到。</p></div><button class="primary" id="add-account">＋ 添加账号</button></header>
+    <section class="stats"><article><span>账号总数</span><strong id="stat-accounts">0</strong><small>独立浏览器配置</small></article><article><span>今日已完成</span><strong id="stat-done">0</strong><small>以官方页面状态为准</small></article><article><span>最近执行</span><strong class="small-value" id="stat-last">暂无</strong><small>本机执行记录</small></article></section>
+    <section class="panel"><div class="panel-head"><div><h2>账号列表</h2><p>每个账号使用独立浏览器登录态</p></div><button class="ghost" id="check-all">立即全部签到</button></div><div id="accounts" class="account-list"><div class="empty">还没有账号，点击右上角「添加账号」开始。</div></div></section>
+    <section class="panel schedule"><div class="panel-head"><div><h2>每日自动签到</h2><p>保持 TJDaddy 在后台运行，到点自动检查所有账号。</p></div><label class="switch"><input type="checkbox" id="schedule-enabled"><span></span></label></div><div class="schedule-row"><label for="schedule-time">执行时间</label><input id="schedule-time" type="time" value="09:00"><button class="secondary" id="save-schedule">保存计划</button><span id="schedule-status">未启用</span></div></section>
+    <section class="panel"><div class="panel-head"><div><h2>运行日志</h2><p>记录签到结果与异常原因</p></div><button class="text-button" id="clear-log">清空显示</button></div><div id="logs" class="logs"><div class="empty">暂无运行记录。</div></div></section>
+    <footer><span>TJDaddy 0.1.0 · 非 TJ Codely 官方产品</span><button id="open-official" class="text-button">打开 TJ Codely 官网 ↗</button></footer>
+  </main>
+</div><script src="./renderer.js"></script></body></html>
