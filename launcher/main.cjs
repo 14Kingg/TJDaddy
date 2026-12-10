@@ -10,7 +10,6 @@ const API_PORT = 47842;
 const API_TOKEN = randomBytes(24).toString('hex');
 let checkinWindow;
 let apiServer;
-let pollTimer;
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 let config = { autoRunEnabled: false, autoRunTime: '09:00' };
 let busy = false;
@@ -37,11 +36,6 @@ function accounts() {
 function saveAccounts(items) {
   fs.mkdirSync(app.getPath('userData'), { recursive: true });
   fs.writeFileSync(accountsPath(), JSON.stringify(items, null, 2), { mode: 0o600 });
-}
-function log(message, status = 'info') {
-  const items = accounts();
-  items.unshift({ at: new Date().toISOString(), message, status });
-  saveAccounts(items.slice(0, 80));
 }
 function log(message, status = 'info') {
   const items = accounts();
@@ -276,10 +270,9 @@ app.whenReady().then(() => {
   openCheckinWindow();
 });
 app.on('before-quit', () => {
-  if (pollTimer) clearInterval(pollTimer);
   if (apiServer) apiServer.close();
   if (schedulerTimer) clearInterval(schedulerTimer);
 });
 app.on('window-all-closed', () => {
-  // TJDaddy remains alive as the CDP bridge while WorkBuddy is running.
+  if (process.platform !== 'darwin') app.quit();
 });
