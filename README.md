@@ -20,7 +20,6 @@ TJ Codely desktop check-in companion for Windows. Inspired by the product workfl
 ## Development
 ```powershell
 npm install
-npx playwright install chromium
 npm run dev
 ```
 
@@ -30,13 +29,13 @@ npm run dist:win
 ```
 
 ## How it works
-TJDaddy launches an isolated persistent Chromium profile for each account and opens the official points-task page:
+TJDaddy uses an isolated persistent Electron browser session for each account and opens the official points-task page:
 https://codely.tuanjie.cn/dashboard/points-tasks
 
 The user completes the official login in that browser window once. Scheduled runs revisit the page, inspect the visible check-in state, and click the official check-in control only when the page indicates it is available. Already-completed, pending, unavailable, and login-required states are reported separately. The first public build will be considered verified only after a real account completes an end-to-end test.
 
 ## Security
-- Browser profiles are stored in the current user's application data directory.
+- Browser sessions are stored in Electron's per-account persistent session partitions under the current user's application data directory.
 - No credentials are sent to TJDaddy servers (there is no TJDaddy server).
 - Never commit browser profiles, cookies, screenshots, or local account data.
 - TJDaddy is an unofficial community utility and is not affiliated with Unity China or TJ Codely.
