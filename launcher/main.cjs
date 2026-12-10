@@ -109,8 +109,18 @@ function widgetSource() {
     .replaceAll('__TJDADDY_API_PORT__', String(API_PORT));
 }
 async function injectTarget(target) {
-  if (!target.webSocketDebuggerUrl || injectedTargets.has(target.id)) return;
-  if (!/^ws:\/\/127\.0\.0\.1(?::|\/)/i.test(target.webSocketDebuggerUrl)) return;
+  if (!target.webSocketDebuggerUrl) return;
+  const identity = String((target.title || '') + ' ' + (target.url || ''));
+  if (!/workbuddy/i.test(identity)) return;
+  const lastAttempt = injectedTargets.get(target.id) || 0;
+  if (Date.now() - lastAttempt < 8000) return;
+  let socketUrl;
+  try {
+    const parsed = new URL(target.webSocketDebuggerUrl);
+    if (parsed.protocol !== 'ws:' || !['127.0.0.1', 'localhost', '[::1]', '::1'].includes(parsed.hostname)) return;
+    parsed.hostname = '127.0.0.1';
+    socketUrl = parsed.toString();
+  } catch { return; }
   const ws = new WebSocket(socketUrl, { handshakeTimeout: 2500 });
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('CDP websocket timeout')), 3000);
