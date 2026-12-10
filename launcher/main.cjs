@@ -1,24 +1,18 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const http = require('node:http');
-const { spawn, execFileSync } = require('node:child_process');
 const { randomBytes } = require('node:crypto');
-const WebSocket = require('ws');
 
 const TASKS_URL = 'https://codely.tuanjie.cn/dashboard/points-tasks';
-const CDP_HOST = '127.0.0.1';
-const CDP_PORT = 9222;
 const API_PORT = 47842;
 const API_TOKEN = randomBytes(24).toString('hex');
-let setupWindow;
 let checkinWindow;
 let apiServer;
 let pollTimer;
-let injectedTargets = new Map();
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
-let config = { workBuddyExe: '' };
+let config = { autoRunEnabled: false, autoRunTime: '09:00' };
 let busy = false;
 let taskCache = [];
 let taskCacheAt = null;
@@ -49,159 +43,45 @@ function log(message, status = 'info') {
   items.unshift({ at: new Date().toISOString(), message, status });
   saveAccounts(items.slice(0, 80));
 }
-function isWorkBuddyRunning() {
-  if (process.platform !== 'win32') return false;
-  try {
-    const name = path.basename(config.workBuddyExe).replace(/'/g, "''");
-    const output = execFileSync('powershell.exe', ['-NoProfile','-NonInteractive','-Command',
-      "(Get-CimInstance Win32_Process | Where-Object { $_.Name -ieq '" + name + "' }).ProcessId -join ','"],
-      { encoding: 'utf8', windowsHide: true, timeout: 8000 });
-    return Boolean(output.trim());
-  } catch { return false; }
-}
-function showSetup() {
-  if (setupWindow && !setupWindow.isDestroyed()) { setupWindow.focus(); return; }
-  setupWindow = new BrowserWindow({
-    width: 620, height: 440, resizable: false, title: 'TJDaddy · 首次配置',
-    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true }
-  });
-  setupWindow.loadFile(path.join(__dirname, '../src/setup.html'));
-  setupWindow.on('closed', () => { setupWindow = null; });
-}
-async function chooseWorkBuddy() {
-  const result = await dialog.showOpenDialog(setupWindow, {
-    title: '选择 WorkBuddy 主程序',
-    properties: ['openFile'],
-    filters: [{ name: 'WorkBuddy 程序', extensions: ['exe'] }]
-  });
-  if (!result.canceled && result.filePaths[0]) return result.filePaths[0];
-  return '';
-}
-async function launchWorkBuddy() {
-  if (!config.workBuddyExe || !fs.existsSync(config.workBuddyExe)) {
-    showSetup(); return;
-  }
-  if (isWorkBuddyRunning()) {
-    const existingTargets = await cdpTargets();
-    if (existingTargets.some(t => t.type === 'page' && /workbuddy/i.test(String((t.title || '') + ' ' + (t.url || ''))))) {
-      log('发现已由 CDP 模式启动的 WorkBuddy，直接连接并注入。', 'success');
-      startInjectionLoop();
-      return;
-    }
-    dialog.showMessageBox({
-      type: 'info', title: '请先退出 WorkBuddy',
-      message: '检测到 WorkBuddy 已经运行，但当前实例没有开放 TJDaddy 所需的本地 CDP 端口。',
-      detail: '请保存工作并完全退出 WorkBuddy，再重新启动 TJDaddy。TJDaddy 不会强制结束 WorkBuddy，以免丢失工作内容。'
-    });
-    showSetup();
-    return;
-  }
-  try {
-    const child = spawn(config.workBuddyExe, [`--remote-debugging-port=${CDP_PORT}`], {
-      detached: true, stdio: 'ignore', windowsHide: true,
-      cwd: path.dirname(config.workBuddyExe)
-    });
-    child.unref();
-    log('已通过 CDP 模式启动 WorkBuddy。');
-    startInjectionLoop();
-  } catch (error) {
-    dialog.showErrorBox('启动 WorkBuddy 失败', error.message);
-    showSetup();
-  }
-}
-async function cdpTargets() {
-  try {
-    const response = await fetch(`http://${CDP_HOST}:${CDP_PORT}/json/list`, { signal: AbortSignal.timeout(1800) });
-    if (!response.ok) return [];
-    return await response.json();
-  } catch { return []; }
+function log(message, status = 'info') {
+  const items = accounts();
+  items.unshift({ at: new Date().toISOString(), message, status });
+  saveAccounts(items.slice(0, 80));
 }
 function widgetSource() {
   return fs.readFileSync(path.join(__dirname, '../src/injected-widget.js'), 'utf8')
     .replaceAll('__TJDADDY_API_TOKEN__', API_TOKEN)
     .replaceAll('__TJDADDY_API_PORT__', String(API_PORT));
 }
-async function injectTarget(target) {
-  if (!target.webSocketDebuggerUrl) return;
-  const identity = String((target.title || '') + ' ' + (target.url || ''));
-  const title = String(target.title || '');
-  const url = String(target.url || '');
-  const isWorkBuddyTarget = /^WorkBuddy(\s|$)/i.test(title) ||
-    (/^https?:/i.test(url) && /workbuddy\.(cn|ai)/i.test(url)) ||
-    /WorkBuddy( AI)?\.app/i.test(url);
-  if (!isWorkBuddyTarget) return;
-  const lastAttempt = injectedTargets.get(target.id) || 0;
-  if (Date.now() - lastAttempt < 8000) return;
-  let socketUrl;
+async function injectWidget(win) {
+  if (!win || win.isDestroyed()) return;
   try {
-    const parsed = new URL(target.webSocketDebuggerUrl);
-    if (parsed.protocol !== 'ws:' || !['127.0.0.1', 'localhost', '[::1]', '::1'].includes(parsed.hostname)) return;
-    parsed.hostname = '127.0.0.1';
-    socketUrl = parsed.toString();
-  } catch { return; }
-  const ws = new WebSocket(socketUrl, { handshakeTimeout: 2500 });
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('CDP websocket timeout')), 3000);
-    ws.once('open', () => { clearTimeout(timer); resolve(); });
-    ws.once('error', error => { clearTimeout(timer); reject(error); });
-  });
-  const source = widgetSource();
-  const id = 1;
-  const result = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('CDP evaluate timeout')), 4000);
-    const onMessage = data => {
-      let message;
-      try { message = JSON.parse(String(data)); } catch { return; }
-      if (message.id === id) {
-        clearTimeout(timer); ws.off('message', onMessage);
-        if (message.error) reject(new Error(message.error.message));
-        else resolve(message.result);
-      }
-    };
-    ws.on('message', onMessage);
-    ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: source, awaitPromise: true, returnByValue: true } }));
-  });
-  ws.close();
-  if (!result?.exceptionDetails) {
-    injectedTargets.set(target.id, Date.now());
-    log('已向 WorkBuddy 页面注入 TJDaddy 悬浮入口。', 'success');
+    await win.webContents.executeJavaScript(widgetSource(), true);
+    log('TJDaddy 任务面板已加载到 TJ Codely。', 'success');
+  } catch (error) {
+    log('TJDaddy 面板注入失败：' + error.message, 'error');
   }
 }
-async function injectPass() {
-  const targets = await cdpTargets();
-  for (const target of targets) {
-    if (target.type !== 'page' || /^(devtools|chrome|about):/i.test(target.url || '')) continue;
-    try { await injectTarget(target); } catch {}
-  }
-}
-function startInjectionLoop() {
-  if (pollTimer) clearInterval(pollTimer);
-  const startedAt = Date.now();
-  pollTimer = setInterval(async () => {
-    await injectPass();
-    if (Date.now() - startedAt > 120000 && injectedTargets.size === 0) {
-      log('暂未发现可注入的 WorkBuddy 页面，请确认 CDP 端口已启用。', 'warning');
-    }
-  }, 1800);
-  void injectPass();
+function createCodelyWindow(show = true) {
+  checkinWindow = new BrowserWindow({
+    width: 1180, height: 850, show, title: 'TJDaddy · TJ Codely 积分任务中心',
+    minWidth: 900, minHeight: 650,
+    webPreferences: { partition: 'persist:tjdaddy-codely', contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  checkinWindow.webContents.on('did-finish-load', () => {
+    setTimeout(() => void injectWidget(checkinWindow), 500);
+  });
+  checkinWindow.on('closed', () => { checkinWindow = null; });
+  checkinWindow.loadURL(TASKS_URL);
+  return checkinWindow;
 }
 function openCheckinWindow() {
   if (checkinWindow && !checkinWindow.isDestroyed()) { checkinWindow.show(); checkinWindow.focus(); return; }
-  checkinWindow = new BrowserWindow({
-    width: 960, height: 760, show: true, title: 'TJ Codely · 积分签到',
-    webPreferences: { partition: 'persist:tjdaddy-codely', contextIsolation: true, nodeIntegration: false, sandbox: true }
-  });
-  checkinWindow.loadURL(TASKS_URL);
-  checkinWindow.on('closed', () => { checkinWindow = null; });
+  createCodelyWindow(true);
 }
-async function ensureTaskPage() {
-  if (!checkinWindow || checkinWindow.isDestroyed()) {
-    checkinWindow = new BrowserWindow({
-      width: 1040, height: 820, show: false, title: 'TJ Codely · 积分任务',
-      webPreferences: { partition: 'persist:tjdaddy-codely', contextIsolation: true, nodeIntegration: false, sandbox: true }
-    });
-    checkinWindow.on('closed', () => { checkinWindow = null; });
-  }
+async function ensureTaskPage({ show = false } = {}) {
+  if (!checkinWindow || checkinWindow.isDestroyed()) createCodelyWindow(show);
+  if (show) { checkinWindow.show(); checkinWindow.focus(); }
   if (!checkinWindow.webContents.getURL().startsWith('https://codely.tuanjie.cn/')) {
     await checkinWindow.loadURL(TASKS_URL);
   } else if (checkinWindow.webContents.isLoading()) {
@@ -365,7 +245,7 @@ function startLocalApi() {
     const send = (data, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(data)); };
     try {
       if (req.method === 'GET' && req.url === '/api/status') {
-        send({ app:'TJDaddy', connected:injectedTargets.size>0, busy, taskCount:taskCache.length, pointsCount:pointCache.length, scannedAt:taskCacheAt, autoRunEnabled:!!config.autoRunEnabled, autoRunTime:config.autoRunTime || '09:00' }); return;
+        send({ app:'TJDaddy', connected:!!(checkinWindow && !checkinWindow.isDestroyed()), busy, taskCount:taskCache.length, pointsCount:pointCache.length, scannedAt:taskCacheAt, autoRunEnabled:!!config.autoRunEnabled, autoRunTime:config.autoRunTime || '09:00' }); return;
       }
       if (req.method === 'GET' && req.url === '/api/tasks') { send({ tasks:taskCache, scannedAt:taskCacheAt }); return; }
       if (req.method === 'GET' && req.url === '/api/points') { send({ records:pointCache, scannedAt:taskCacheAt }); return; }
@@ -386,25 +266,14 @@ function startLocalApi() {
       send({error:'not found'},404);
     } catch(error) { send({ok:false,message:error.message || String(error)},500); }
   });
-  apiServer.listen(API_PORT, CDP_HOST);
+  apiServer.listen(API_PORT, '127.0.0.1');
 }
-ipcMain.handle('setup:choose', chooseWorkBuddy);
-ipcMain.handle('setup:save', async (_event, exe) => {
-  if (!exe || !fs.existsSync(exe)) throw new Error('请选择有效的 WorkBuddy.exe 文件。');
-  config.workBuddyExe = exe; saveConfig();
-  if (setupWindow) setupWindow.close();
-  launchWorkBuddy();
-  return true;
-});
-ipcMain.handle('setup:current', () => config.workBuddyExe);
-ipcMain.handle('setup:open-folder', () => shell.openPath(path.dirname(config.workBuddyExe)));
 app.whenReady().then(() => {
   if (!hasSingleInstanceLock) return;
   loadConfig();
   startLocalApi();
   startScheduler();
-  if (!config.workBuddyExe || !fs.existsSync(config.workBuddyExe)) showSetup();
-  else launchWorkBuddy();
+  openCheckinWindow();
 });
 app.on('before-quit', () => {
   if (pollTimer) clearInterval(pollTimer);
