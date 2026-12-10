@@ -38,10 +38,10 @@ $('clear-log').onclick=()=>$('logs').innerHTML='<div class="empty">暂无运行�
 $('save-schedule').onclick=async()=>{
  const enabled=$('schedule-enabled').checked;
  const [h,m]=$('schedule-time').value.split(':').map(Number);
- try{await window.tjdaddy.setSchedule(enabled,` ${m} ${h} * * *`);$('schedule-status').textContent=enabled?'每天 '+$('schedule-time').value+' 自动执行':'未启用';}
+ try{await window.tjdaddy.setSchedule(enabled,`${m} ${h} * * *`,$('schedule-time').value);$('schedule-status').textContent=enabled?'每天 '+$('schedule-time').value+' 自动执行':'未启用';}
  catch(e){alert(e.message);}
 };
 $('schedule-enabled').onchange=()=>$('schedule-status').textContent=$('schedule-enabled').checked?'待保存':'未启用';
 window.tjdaddy.onAccountsUpdated(data=>{accounts=data;render();});
 window.tjdaddy.onRunLog(addLog);
-(async()=>{accounts=await window.tjdaddy.listAccounts();render();})();
+(async()=>{accounts=await window.tjdaddy.listAccounts();render();const cfg=await window.tjdaddy.getSchedule();$('schedule-enabled').checked=!!cfg.enabled;$('schedule-time').value=cfg.time||'09:00';$('schedule-status').textContent=cfg.enabled?'每天 '+cfg.time+' 自动执行':'未启用';})();
