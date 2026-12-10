@@ -30,6 +30,9 @@ const accountsPath = () => path.join(app.getPath('userData'), 'accounts.json');
 function loadConfig() {
   try { config = { ...config, ...JSON.parse(fs.readFileSync(configPath(), 'utf8')) }; } catch {}
 }
+function automationDisabledResult() {
+  return { ok:false, disabled:true, message:'自动任务开关尚未开启。请先在 TJDaddy 设置中打开「允许自动完成任务」，开启前不会执行签到、继续处理或奖励领取。' };
+}
 function saveConfig() {
   fs.mkdirSync(app.getPath('userData'), { recursive: true });
   fs.writeFileSync(configPath(), JSON.stringify(config, null, 2), { mode: 0o600 });
@@ -263,6 +266,7 @@ async function scanTasks({ show = false } = {}) {
   return { ok: true, signed: result.signed, tasks: taskCache, scannedAt: taskCacheAt, message: '任务列表已刷新。' };
 }
 async function performCheckin() {
+  if (!config.autoRunEnabled) return automationDisabledResult();
   if (busy) return { ok: false, message: '任务正在执行，请稍候。' };
   busy = true;
   try {
@@ -290,6 +294,7 @@ async function performCheckin() {
   } finally { busy = false; }
 }
 async function claimReadyRewards() {
+  if (!config.autoRunEnabled) return automationDisabledResult();
   if (busy) return { ok: false, message: '任务正在执行，请稍候。' };
   busy = true;
   try {
@@ -314,6 +319,7 @@ async function claimReadyRewards() {
   } finally { busy = false; }
 }
 async function continuePendingTasks() {
+  if (!config.autoRunEnabled) return 0;
   const win = await ensureTaskPage();
   const pageState = await win.webContents.executeJavaScript(taskScanScript(), true);
   if (pageState.loginRequired) return 0;
@@ -326,6 +332,7 @@ async function continuePendingTasks() {
   return count;
 }
 async function runTaskCycle() {
+  if (!config.autoRunEnabled) return automationDisabledResult();
   if (busy) return { ok: false, message: '任务周期正在执行。' };
   const checkin = await performCheckin();
   if (checkin.loginRequired) return { ok:false, checkin, message:checkin.message };
