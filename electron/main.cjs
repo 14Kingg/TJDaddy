@@ -84,7 +84,7 @@ async function inspectAndCheckin(account) {
   }
   await new Promise(resolve => setTimeout(resolve, 2600));
   const inspect = () => {
-    const body = (document.body?.innerText || '').replace(/\\s+/g, ' ');
+    const body = (document.body?.innerText || '').replace(/\s+/g, ' ');
     if (/已签到|今日已签到|奖励已完成|已领取/.test(body)) return { state: 'already_done', message: '页面显示今日已完成签到，无需重复操作。' };
     if (/登录|登录后|Sign in|Log in/i.test(body) && !/积分任务/.test(body)) return { state: 'login_required', message: '需要先在打开的 TJ Codely 页面完成登录。' };
     if (/签到处理中|处理中|继续处理/.test(body)) {
