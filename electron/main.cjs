@@ -17,7 +17,10 @@ function settingsFile() { return path.join(app.getPath('userData'), 'settings.js
 function readSettings() {
   try { return { ...scheduleConfig, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) }; } catch { return { ...scheduleConfig }; }
 }
-function writeSettings() { fs.writeFileSync(settingsFile(), JSON.stringify(scheduleConfig, null, 2), { mode: 0o600 }); }
+function writeSettings() {
+  fs.mkdirSync(app.getPath('userData'), { recursive: true });
+  fs.writeFileSync(settingsFile(), JSON.stringify(scheduleConfig, null, 2), { mode: 0o600 });
+}
 function configureSchedule(enabled, expression, time) {
   if (schedule) { schedule.stop(); schedule = null; }
   scheduleConfig = { enabled: Boolean(enabled), time: time || '09:00' };
