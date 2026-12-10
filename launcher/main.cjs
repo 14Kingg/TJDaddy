@@ -204,7 +204,7 @@ async function ensureTaskPage() {
 function taskScanScript() {
   return \`(() => {
     const visible = el => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
-    const norm = s => String(s || '').replace(/\\\\s+/g, ' ').trim();
+    const norm = s => String(s || '').replace(/\\s+/g, ' ').trim();
     const buttons = [...document.querySelectorAll('button,[role="button"],a')].filter(visible);
     const rows = [];
     const seen = new Set();
@@ -222,7 +222,7 @@ function taskScanScript() {
       const key = label + '|' + text;
       if (seen.has(key)) continue;
       seen.add(key);
-      const lines = text.split(/(?<=[。.!！?？])\\\\s+|\\\\n+/).map(norm).filter(Boolean);
+      const lines = text.split(/(?<=[。.!！?？])\\s+|\\n+/).map(norm).filter(Boolean);
       const status = /待领取/.test(text) ? 'claimable' :
         /已领取|奖励已完成/.test(text) ? 'claimed' :
         /已签到/.test(text) ? 'done' :
@@ -232,7 +232,7 @@ function taskScanScript() {
         label === '签到' ? 'checkin' :
         label === '继续处理' ? 'continue' :
         /去完成|前往完成/.test(label) ? 'manual' : 'none';
-      const reward = (text.match(/[+＋]\\\\s*\\\\d+\\\\s*(?:积分|点)/) || [])[0] || '';
+      const reward = (text.match(/[+＋]\\s*\\\\d+\\s*(?:积分|点)/) || [])[0] || '';
       rows.push({ title: (lines.find(x => x.length >= 3 && x.length < 80 && !/待领取|已领取|进行中|已完成/.test(x)) || text.slice(0,55)), description: text, status, action, buttonLabel: label, reward });
     }
     const body = norm(document.body?.innerText || '');
@@ -292,7 +292,7 @@ async function claimReadyRewards() {
       const pending = buttons.filter(b => /^(领取|立即领取)$/.test((b.innerText || b.textContent || '').trim()) && !b.disabled && b.getAttribute('aria-disabled') !== 'true');
       let count = 0;
       for (const b of pending) { b.click(); count++; }
-      return { count, body: (document.body?.innerText || '').replace(/\\\\s+/g,' ').slice(0,12000) };
+      return { count, body: (document.body?.innerText || '').replace(/\\s+/g,' ').slice(0,12000) };
     })()\`, true);
     await new Promise(resolve => setTimeout(resolve, 1500));
     const scan = await scanTasks();
