@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TJDaddy 首次配置</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d1422;color:#edf3ff;font:14px "Segoe UI","Microsoft YaHei",sans-serif;padding:30px}
+.card{background:#151f30;border:1px solid #2a3a51;border-radius:18px;padding:25px}
+.logo{width:46px;height:46px;border-radius:14px;background:#6b7cff;display:grid;place-items:center;font-weight:800;font-size:20px}
+h1{font-size:23px;margin:18px 0 8px}p{color:#9eacc2;line-height:1.7;margin:0 0 20px}
+.path{display:flex;gap:10px;margin:12px 0 20px}.path input{flex:1;min-width:0;background:#0c1421;border:1px solid #33445d;color:#dce7f7;border-radius:9px;padding:12px}
+button{border:0;border-radius:9px;padding:11px 16px;font-weight:650;cursor:pointer}.secondary{background:#27374d;color:#dbe8fa}.primary{background:#7184ff;color:white;width:100%;font-size:15px}
+.note{font-size:12px;color:#8292aa;margin-top:14px}
+</style>
+</head>
+<body><div class="card">
+<div class="logo">TJ</div><h1>让 TJDaddy 接入 WorkBuddy</h1>
+<p>首次使用需要选择 WorkBuddy 主程序。之后只需启动 TJDaddy，它会自动以本地调试模式启动 WorkBuddy，并将签到入口注入到 WorkBuddy 界面右下角。</p>
+<label for="exe">WorkBuddy.exe 路径</label>
+<div class="path"><input id="exe" readonly placeholder="请选择 WorkBuddy.exe"><button class="secondary" id="browse">选择文件</button></div>
+<button class="primary" id="save">保存并启动 WorkBuddy</button>
+<div class="note">安全说明：TJDaddy 仅监听本机回环地址，不会修改 WorkBuddy 安装文件。首次启动时如果 WorkBuddy 已经运行，请先完全退出。</div>
+</div>
+<script>
+const exe=document.getElementById('exe');
+document.getElementById('browse').onclick=async()=>{const p=await window.tjdaddySetup.chooseWorkBuddy();if(p)exe.value=p;};
+document.getElementById('save').onclick=async()=>{try{await window.tjdaddySetup.save(exe.value);}catch(e){alert(e.message);}};
+window.tjdaddySetup.current().then(p=>{if(p)exe.value=p;});
+</script></body></html>
