@@ -1,11 +1,11 @@
-name: Build Windows installer
+name: Build TJDaddy Windows installer
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - "electron/**"
+      - "launcher/**"
       - "src/**"
       - "package.json"
       - ".github/workflows/build.yml"
@@ -24,9 +24,9 @@ jobs:
       - name: Syntax check
         shell: pwsh
         run: |
-          node --check electron/main.cjs
-          node --check electron/preload.cjs
-          node --check src/renderer.js
+          node --check launcher/main.cjs
+          node --check launcher/preload.cjs
+          node --check src/injected-widget.js
       - name: Run tests
         run: npm test
       - name: Build installer
