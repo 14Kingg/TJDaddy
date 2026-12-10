@@ -21,9 +21,19 @@
   "build": {
     "appId": "cn.tjdaddy.desktop",
     "productName": "TJDaddy",
-    "directories": { "output": "dist" },
-    "files": ["electron/**/*", "src/**/*", "package.json"],
-    "win": { "target": ["nsis"], "icon": "assets/icon.ico" },
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**/*",
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
