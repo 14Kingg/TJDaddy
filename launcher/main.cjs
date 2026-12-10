@@ -123,7 +123,9 @@ async function injectTarget(target) {
   const identity = String((target.title || '') + ' ' + (target.url || ''));
   const title = String(target.title || '');
   const url = String(target.url || '');
-  const isWorkBuddyTarget = /^WorkBuddy(?:\\s|$)/i.test(title) || /https?:\\/\\/(?:[^/]+\\.)?workbuddy\\.(?:cn|ai)(?:\\/|$)/i.test(url) || /\\/WorkBuddy(?:\\sAI)?\\.app(?:\\/|$)/i.test(url);
+  const isWorkBuddyTarget = /^WorkBuddy(\s|$)/i.test(title) ||
+    (/^https?:/i.test(url) && /workbuddy\.(cn|ai)/i.test(url)) ||
+    /WorkBuddy( AI)?\.app/i.test(url);
   if (!isWorkBuddyTarget) return;
   const lastAttempt = injectedTargets.get(target.id) || 0;
   if (Date.now() - lastAttempt < 8000) return;
