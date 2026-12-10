@@ -1,31 +1,53 @@
-# TJDaddy 架构调整：WorkBuddy 启动器 + CDP 注入
+# TJDaddy 产品与技术架构
 
-## 目标交互
+## 产品目标
 
-1. 安装/首次配置时选择本机 WorkBuddy.exe。
-2. 用户启动 TJDaddy。
-3. TJDaddy 检查 WorkBuddy 是否已经运行；若已运行，不强制结束进程，而是提示用户保存工作并完全退出。
-4. TJDaddy 以 `--remote-debugging-port=9222` 启动 WorkBuddy。
-5. TJDaddy 通过仅绑定 `127.0.0.1` 的 CDP 端口发现 WorkBuddy 页面，并通过 CDP Runtime.evaluate 注入悬浮入口。
-6. 点击 WorkBuddy 右下角 TJDaddy 图标，显示签到面板；签到动作由本机 TJDaddy 进程执行。
+TJDaddy 面向团结引擎 TJ Codely，帮助用户持续完成官方积分任务并领取赠送积分。WorkDaddy 是交互形态与启动/注入技术参考，不是本项目的业务对象。
 
-## 进程职责
+核心流程：启动 WorkBuddy → CDP 注入 TJDaddy 面板 → 连接 TJ Codely 积分任务页 → 发现任务 → 自动签到/领取可领积分 → 记录执行结果。
 
-- Electron 主进程：启动配置、WorkBuddy 生命周期入口、本地 API、CDP 注入调度。
-- CDP 注入组件：WorkBuddy 页面右下角悬浮按钮与签到面板。
-- TJ Codely 会话窗口：独立持久化的 Electron session，用于登录及访问官方积分任务页。
-- 本地 API：只监听 `127.0.0.1:47842`，使用随机令牌校验调用方。
+## 模块职责
 
-## 安全边界
+- Launcher：首次选择 WorkBuddy.exe；启动 WorkBuddy 并传入本地 CDP 端口。
+- CDP Injector：将悬浮入口注入 WorkBuddy 渲染页面；本地 API 只绑定 127.0.0.1。
+- Task Center UI：总览、任务、记录、设置四个页签。
+- TJ Codely Session：独立持久化 Electron session，用户在官方页面登录。
+- Task Scanner：读取官方任务页可见文本与按钮，识别签到、待领取、已领取、进行中等状态。
+- Task Runner：点击页面明确可执行的签到与待领取奖励入口；不伪造任务进度。
+- Scheduler：用户设置每日执行时间；TJDaddy 运行期间按本机时间触发。
+- History：保存最近执行事件和错误，供面板查看。
 
-- 不修改、不重签名 WorkBuddy 官方安装文件。
-- CDP 端口只绑定本机回环地址；不监听局域网网卡。
-- 不记录 WorkBuddy 页面内容、账号密码或 Cookie。
-- TJDaddy 不上传用户的登录凭据。
-- 若 WorkBuddy 已经运行，不自动杀进程或强制重启，避免丢失用户工作。
+## 任务自动化策略
 
-## 当前实现状态
+| 页面状态/入口 | TJDaddy 行为 |
+|---|---|
+| 可签到 +「签到」按钮 | 点击并等待页面状态确认 |
+| 已签到/奖励已完成 | 记录已完成，不重复点击 |
+| 签到处理中 +「继续处理」 | 识别并展示；需确认具体页面交互后再自动点击 |
+| 任务待领取 +「领取/立即领取」 | 点击领取，等待页面更新 |
+| 任务进行中/「去完成」 | 展示任务信息，不伪造完成 |
+| 活动未开放/已结束/功能准备中 | 记录不可执行状态，不重试刷接口 |
+| 页面登录失效 | 提示用户在 TJ Codely 页面重新登录 |
 
-已提交第一阶段启动器/注入骨架：首次选择 WorkBuddy.exe、TJDaddy 启动 WorkBuddy、CDP 发现页面、注入右下角按钮、按钮打开 TJ Codely 页面及触发页面签到。
+任务完成与奖励领取是两个阶段。TJDaddy 只在官方页面明确出现可领取按钮时提交领取；积分到账仍以官方积分记录为准。
 
-尚未完成发布验收：真实 WorkBuddy 安装环境的进程名/启动参数兼容性、CDP target 精确归属识别、不同 WorkBuddy 版本页面兼容性、自动重试与页面导航后重新注入、安装包实机测试，以及真实 TJ Codely 账号端到端验证。不能将当前提交视为已通过实机验证的正式版。
+## 本地数据
+
+- `config.json`：WorkBuddy 路径、自动巡检开关和时间、最近执行日期。
+- `accounts.json`（当前仅用作本地历史日志文件，后续会迁移为 history.json）：不保存密码或 Cookie。
+- Electron partition `persist:tjdaddy-codely`：TJ Codely 登录会话由 Chromium 本地管理，不导出到仓库。
+- API token：每次启动随机生成，仅在本地进程与注入组件之间使用。
+
+## 当前限制与验收项
+
+- CDP target 识别当前仍需在真实 WorkBuddy 版本验证。
+- TJ Codely 页面结构可能调整；DOM 识别必须通过真实账号逐项校验。
+- 目前只自动签到和点击待领取奖励；不同类型的「去完成」任务需要逐类制定真实操作适配器。
+- 目前尚未解析积分流水验证奖励到账。
+- 单账号会话；多账号隔离与加密备份尚未完成。
+- 定时任务只在 TJDaddy 运行时触发。
+- 尚未完成 Windows 安装包实机安装、登录、签到、领取、重启恢复的端到端验收。
+
+## 发布标准
+
+不得仅凭构建通过宣称产品可用。正式发布前必须用真实 TJ Codely 账号完成：首次登录、任务扫描、签到、待领取奖励、积分流水核验、重复执行幂等性、页面结构异常处理和定时触发测试。
