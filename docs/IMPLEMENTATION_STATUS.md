@@ -1,26 +1,28 @@
 # Implementation status
 
-## 2026-12-10 — Refocus on TJ Codely points task automation
+## 2026-12-10 — Explicit automation opt-in
 
-TJDaddy's business goal is now explicitly TJ Codely task discovery, daily check-in, claimable reward collection and points-record visibility. WorkDaddy is only the reference for launcher/CDP injection UX and implementation patterns.
+### User authorization behavior
+- Global switch label: 「允许自动完成任务」.
+- Default is OFF for new installations.
+- While OFF, TJDaddy may scan/read the visible task page and show task/points information, but it must not check in, continue a pending task, run the task cycle, or claim rewards.
+- Server-side guards reject check-in, claim and task-cycle execution when the switch is OFF; this is not only a UI disable state.
+- Turning the switch ON immediately persists the user's opt-in. The scheduler only runs while it remains ON.
+- Turning it OFF stops future scheduled cycles. The time setting alone never authorizes automation.
 
-### Implemented in repository
-- First-run WorkBuddy.exe selection and TJDaddy launcher.
-- WorkBuddy startup with a local CDP debugging port and injected floating entry.
-- Four-page task center UI: overview, tasks, points, history and settings (five navigation entries).
-- Dedicated persistent TJ Codely browser session for login.
-- Visible-page task scanner for check-in, claim, continue-processing and manual-completion entry points.
-- Daily check-in action with page-state confirmation.
-- Claim action for visible, enabled "领取/立即领取" buttons.
-- One-click cycle: check-in, continue a pending operation once, claim visible pending rewards, then rescan.
-- Daily auto-run switch and local-time setting; TJDaddy must remain running.
-- Local operation history and best-effort extraction of visible points ledger rows.
+### Implemented
+- WorkBuddy launcher and CDP floating panel reference flow.
+- TJ Codely persistent login session.
+- Task discovery and visible status listing.
+- Overview, tasks, points, history and settings views.
+- Master opt-in switch on overview and settings.
+- Check-in, pending continuation and claim operations protected by server-side opt-in checks.
+- Daily scheduler gated by the same switch.
+- Local run history.
 
-### Known limits / not yet validated
-- The scanner is based on current visible DOM text and controls; actual TJ Codely page structure must be validated with a logged-in account.
-- "去完成" tasks are surfaced but not auto-completed yet. Each task type needs a real task-specific adapter; no fake completion or undocumented API calls.
-- Points records are read only from visible table rows where possible; a confirmed balance/credit reconciliation flow remains outstanding.
-- Single TJ Codely session; multi-account profiles and encrypted migration are not implemented.
-- WorkBuddy CDP target identification and page navigation reinjection require Windows real-client testing.
-- Build workflow is pending; no installer should be described as passed until the latest GitHub Actions run succeeds.
-- Real account end-to-end test, including login, check-in, task claims, points record verification and repeated-run idempotence, is outstanding.
+### Not yet validated
+- Real TJ Codely account DOM compatibility.
+- Per-type adapters for tasks that require actual Codely usage; no fake task completion.
+- Reliable points ledger/balance reconciliation.
+- Windows installation and end-to-end real account tests.
+- Latest GitHub Actions installer build is still pending; do not treat as release-ready.
