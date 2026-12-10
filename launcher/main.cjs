@@ -211,7 +211,7 @@ async function ensureTaskPage() {
   return checkinWindow;
 }
 function taskScanScript() {
-  return \`(() => {
+  return `(() => {
     const visible = el => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
     const norm = s => String(s || '').replace(/\\s+/g, ' ').trim();
     const buttons = [...document.querySelectorAll('button,[role="button"],a')].filter(visible);
@@ -249,7 +249,7 @@ function taskScanScript() {
     const signed = /已签到|今日已签到/.test(body);
     const loginRequired = /登录后查看|请先登录|登录\\/注册|Sign in|Log in/i.test(body) && !/积分任务/.test(body);
     return { url: location.href, title: document.title, body: body.slice(0,16000), signed, loginRequired, tasks: rows, pointsRecords };
-  })()\`;
+  })()`;
 }
 async function scanTasks({ show = false } = {}) {
   const win = await ensureTaskPage();
@@ -275,11 +275,11 @@ async function performCheckin() {
     const before = await win.webContents.executeJavaScript(taskScanScript(), true);
     if (before.loginRequired) return { ok: false, loginRequired: true, message: '请先登录 TJ Codely。' };
     if (before.signed) return { ok: true, message: '今日已经签到。' };
-    const clicked = await win.webContents.executeJavaScript(\`(() => {
+    const clicked = await win.webContents.executeJavaScript(`(() => {
       const visible = el => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
       const b = [...document.querySelectorAll('button,[role="button"]')].find(x => visible(x) && (x.innerText || x.textContent || '').trim() === '签到' && !x.disabled && x.getAttribute('aria-disabled') !== 'true');
       if (!b) return false; b.click(); return true;
-    })()\`, true);
+    })()`, true);
     if (!clicked) return { ok: false, message: '当前页面没有可用的签到按钮，可能尚未开放或已经签到。' };
     await new Promise(resolve => setTimeout(resolve, 1800));
     const after = await win.webContents.executeJavaScript(taskScanScript(), true);
@@ -301,14 +301,14 @@ async function claimReadyRewards() {
     const win = await ensureTaskPage({ show: true });
     const pageState = await win.webContents.executeJavaScript(taskScanScript(), true);
     if (pageState.loginRequired) { win.show(); return { ok:false, loginRequired:true, message:'请先登录 TJ Codely，再领取奖励。' }; }
-    const result = await win.webContents.executeJavaScript(\`(() => {
+    const result = await win.webContents.executeJavaScript(`(() => {
       const visible = el => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
       const buttons = [...document.querySelectorAll('button,[role="button"]')].filter(visible);
       const pending = buttons.filter(b => /^(领取|立即领取)$/.test((b.innerText || b.textContent || '').trim()) && !b.disabled && b.getAttribute('aria-disabled') !== 'true');
       let count = 0;
       for (const b of pending) { b.click(); count++; }
       return { count, body: (document.body?.innerText || '').replace(/\\s+/g,' ').slice(0,12000) };
-    })()\`, true);
+    })()`, true);
     await new Promise(resolve => setTimeout(resolve, 1500));
     const scan = await scanTasks();
     log('已尝试领取 ' + result.count + ' 项待领取奖励。', result.count ? 'success' : 'info');
