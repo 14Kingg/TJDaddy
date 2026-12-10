@@ -11,7 +11,7 @@ Source: https://codely-docs.tuanjie.cn/subscription/points-tasks/
 
 ## MVP implementation
 - Electron desktop shell.
-- Isolated persistent Playwright Chromium profile per account.
+- Isolated persistent Electron browser session per account.
 - First-login through official page.
 - Manual and scheduled visible-page check-in.
 - Local result history.
