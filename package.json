@@ -1,7 +1,7 @@
 {
   "name": "tjdaddy",
-  "version": "0.2.0",
-  "description": "TJ Codely check-in assistant injected into WorkBuddy",
+  "version": "0.3.0",
+  "description": "TJ Codely points task automation assistant with WorkBuddy CDP injection",
   "main": "launcher/main.cjs",
   "license": "MIT",
   "scripts": {
@@ -18,14 +18,10 @@
     "electron-builder": "^26.0.12"
   },
   "build": {
-    "appId": "cn.tjdaddy.workbuddy",
+    "appId": "cn.tjdaddy.points",
     "productName": "TJDaddy",
     "directories": { "output": "dist" },
-    "files": [
-      "launcher/**/*",
-      "src/**/*",
-      "package.json"
-    ],
+    "files": ["launcher/**/*", "src/**/*", "package.json"],
     "win": { "target": ["nsis"] },
     "nsis": {
       "oneClick": false,
