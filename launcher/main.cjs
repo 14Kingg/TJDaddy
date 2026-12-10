@@ -16,7 +16,8 @@ let setupWindow;
 let checkinWindow;
 let apiServer;
 let pollTimer;
-let injectedTargets = new Set();
+let injectedTargets = new Map();
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
 let config = { workBuddyExe: '' };
 let busy = false;
 
@@ -110,7 +111,7 @@ function widgetSource() {
 async function injectTarget(target) {
   if (!target.webSocketDebuggerUrl || injectedTargets.has(target.id)) return;
   if (!/^ws:\/\/127\.0\.0\.1(?::|\/)/i.test(target.webSocketDebuggerUrl)) return;
-  const ws = new WebSocket(target.webSocketDebuggerUrl, { handshakeTimeout: 2500 });
+  const ws = new WebSocket(socketUrl, { handshakeTimeout: 2500 });
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('CDP websocket timeout')), 3000);
     ws.once('open', () => { clearTimeout(timer); resolve(); });
@@ -134,7 +135,7 @@ async function injectTarget(target) {
   });
   ws.close();
   if (!result?.exceptionDetails) {
-    injectedTargets.add(target.id);
+    injectedTargets.set(target.id, Date.now());
     log('已向 WorkBuddy 页面注入 TJDaddy 悬浮入口。', 'success');
   }
 }
@@ -233,6 +234,7 @@ ipcMain.handle('setup:save', async (_event, exe) => {
 ipcMain.handle('setup:current', () => config.workBuddyExe);
 ipcMain.handle('setup:open-folder', () => shell.openPath(path.dirname(config.workBuddyExe)));
 app.whenReady().then(() => {
+  if (!hasSingleInstanceLock) return;
   loadConfig();
   startLocalApi();
   if (!config.workBuddyExe || !fs.existsSync(config.workBuddyExe)) showSetup();
