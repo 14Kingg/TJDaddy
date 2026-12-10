@@ -1,25 +1,24 @@
 # Implementation status
 
-## Confirmed from official TJ Codely documentation
-- Points task page: https://codely.tuanjie.cn/dashboard/points-tasks
-- Daily check-in is initiated from the visible 「签到」 control.
-- A completed check-in should not be submitted again.
-- A pending check-in may expose 「继续处理」; the official page should be allowed to finish.
-- Weekly / new-user tasks are separate claim flows and are not included in the first MVP.
+## 2026-12-10 — Product architecture correction
 
-Source: https://codely-docs.tuanjie.cn/subscription/points-tasks/
+The product direction is now WorkBuddy launcher + local CDP injection, not a standalone daily-use Electron dashboard.
 
-## MVP implementation
-- Electron desktop shell.
-- Isolated persistent Electron browser session per account.
-- First-login through official page.
-- Manual and scheduled visible-page check-in.
-- Local result history.
+### Committed
+- First-run configuration UI to select WorkBuddy.exe.
+- TJDaddy launcher starts WorkBuddy with --remote-debugging-port=9222.
+- Local CDP polling and Runtime.evaluate injection foundation.
+- WorkBuddy page floating TJDaddy entry and compact panel.
+- Local API bound to 127.0.0.1 with a per-run random token.
+- Dedicated persistent TJ Codely session window for login and visible-page check-in.
+- Windows build workflow updated to include launcher and injected widget.
 
-## Not yet verified
-- Exact live DOM selectors and all page-state labels.
-- Real end-to-end check-in on an authorized TJ Codely account.
-- Scheduled run behavior after machine sleep/restart.
-- Windows installer build and clean-machine installation.
+### Not yet verified
+- Real WorkBuddy process identity and executable selection on Windows.
+- Whether supported WorkBuddy builds accept the CDP startup argument in this launch path.
+- CDP target filtering and injection behavior across all WorkBuddy pages/navigation.
+- TJ Codely live DOM selectors and real-account check-in.
+- Installer build and clean-machine installation.
+- Scheduled check-in, tray/lifecycle management, multi-account UX and robust recovery.
 
-Do not advertise the app as production-ready until the above verification items pass.
+Do not describe this build as production-ready until these are tested on a real Windows WorkBuddy installation and a real TJ Codely account.
