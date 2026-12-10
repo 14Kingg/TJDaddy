@@ -1,8 +1,8 @@
 {
   "name": "tjdaddy",
-  "version": "0.1.0",
-  "description": "Unofficial TJ Codely desktop check-in companion",
-  "main": "electron/main.cjs",
+  "version": "0.2.0",
+  "description": "TJ Codely check-in assistant injected into WorkBuddy",
+  "main": "launcher/main.cjs",
   "license": "MIT",
   "scripts": {
     "dev": "electron .",
@@ -11,28 +11,22 @@
     "test": "node --test"
   },
   "dependencies": {
-    "node-cron": "^3.0.3"
+    "ws": "^8.18.3"
   },
   "devDependencies": {
     "electron": "^39.2.7",
     "electron-builder": "^26.0.12"
   },
   "build": {
-    "appId": "cn.tjdaddy.desktop",
+    "appId": "cn.tjdaddy.workbuddy",
     "productName": "TJDaddy",
-    "directories": {
-      "output": "dist"
-    },
+    "directories": { "output": "dist" },
     "files": [
-      "electron/**/*",
+      "launcher/**/*",
       "src/**/*",
       "package.json"
     ],
-    "win": {
-      "target": [
-        "nsis"
-      ]
-    },
+    "win": { "target": ["nsis"] },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
