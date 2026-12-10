@@ -70,15 +70,21 @@ async function chooseWorkBuddy() {
   if (!result.canceled && result.filePaths[0]) return result.filePaths[0];
   return '';
 }
-function launchWorkBuddy() {
+async function launchWorkBuddy() {
   if (!config.workBuddyExe || !fs.existsSync(config.workBuddyExe)) {
     showSetup(); return;
   }
   if (isWorkBuddyRunning()) {
+    const existingTargets = await cdpTargets();
+    if (existingTargets.some(t => t.type === 'page' && /workbuddy/i.test(String((t.title || '') + ' ' + (t.url || ''))))) {
+      log('发现已由 CDP 模式启动的 WorkBuddy，直接连接并注入。', 'success');
+      startInjectionLoop();
+      return;
+    }
     dialog.showMessageBox({
       type: 'info', title: '请先退出 WorkBuddy',
-      message: '检测到 WorkBuddy 已经运行。请保存工作并完全退出 WorkBuddy，然后重新启动 TJDaddy。',
-      detail: 'TJDaddy 需要通过 --remote-debugging-port 启动 WorkBuddy，才能安全地连接并注入签到组件。'
+      message: '检测到 WorkBuddy 已经运行，但当前实例没有开放 TJDaddy 所需的本地 CDP 端口。',
+      detail: '请保存工作并完全退出 WorkBuddy，再重新启动 TJDaddy。TJDaddy 不会强制结束 WorkBuddy，以免丢失工作内容。'
     });
     showSetup();
     return;
